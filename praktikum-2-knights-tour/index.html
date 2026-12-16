@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>The Knight's Tour — Visualisasi Teori Graph (Praktikum 2)</title>
+  <meta name="description" content="Aplikasi interaktif penyelesaian masalah The Knight's Tour (Open & Closed Tour) menggunakan Warnsdorff's Rule dan Backtracking untuk mata kuliah Teori Graph." />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%231d5c45'/><text x='16' y='23' font-size='20' text-anchor='middle' fill='white'>♞</text></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="app-header">
+      <div>
+        <p class="eyebrow">EF234304 Teori Graph • Praktikum 2</p>
+        <h1>The Knight’s Tour Visualizer</h1>
+        <p class="subtitle">
+          Penyelesaian <strong>Open Tour</strong> (Hamiltonian Path) &amp; <strong>Closed Tour</strong> (Hamiltonian Cycle)
+          pada Knight’s Graph menggunakan <em>Warnsdorff’s Heuristic + Backtracking</em>.
+        </p>
+      </div>
+      <div class="header-actions">
+        <button id="btn-export-png" class="btn" type="button">Unduh Gambar PNG</button>
+        <button id="btn-copy-json" class="btn" type="button">Salin Rute JSON</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <!-- Panel Kiri: Pengaturan -->
+      <section class="panel controls-panel" aria-label="Pengaturan Tur">
+        <h2 class="panel-title">Konfigurasi Masalah</h2>
+
+        <div class="control-group">
+          <span class="control-label">Mode Operasi</span>
+          <div class="segmented" role="group" aria-label="Mode Operasi">
+            <button id="app-mode-auto" class="seg-btn active" type="button">Auto Solver</button>
+            <button id="app-mode-manual" class="seg-btn" type="button">Coba Manual</button>
+          </div>
+        </div>
+
+        <div class="control-group">
+          <span class="control-label">Jenis Tour (Teori Graph)</span>
+          <div class="segmented" role="group" aria-label="Jenis Tour">
+            <button id="tour-open" class="seg-btn active" type="button">Open Tour</button>
+            <button id="tour-closed" class="seg-btn" type="button">Closed Tour</button>
+          </div>
+        </div>
+
+        <div class="control-group">
+          <label class="control-label" for="board-size">Ukuran Papan (N × N)</label>
+          <select id="board-size">
+            <option value="8" selected>8 × 8 (Standar — 64 kotak)</option>
+            <option value="6">6 × 6 (36 kotak)</option>
+            <option value="5">5 × 5 (25 kotak — hanya Open)</option>
+            <option value="7">7 × 7 (49 kotak — hanya Open)</option>
+            <option value="10">10 × 10 (100 kotak)</option>
+          </select>
+        </div>
+
+        <div class="control-group">
+          <label class="control-label" for="start-input">Kotak Awal (atau klik papan)</label>
+          <div class="input-row">
+            <input id="start-input" class="mono-input" type="text" value="e8" maxlength="4" aria-label="Koordinat awal notasi catur" />
+            <button id="btn-set-start" class="btn" type="button">Pilih</button>
+          </div>
+        </div>
+
+        <div class="control-group input-row">
+          <button id="btn-solve" class="btn btn-primary btn-block" type="button">Hitung Rute</button>
+          <button id="btn-random" class="btn" type="button" title="Pilih posisi awal acak">Acak</button>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="control-group">
+          <span class="control-label">Gaya Tampilan Papan</span>
+          <div class="segmented" role="group" aria-label="Gaya Tampilan Papan">
+            <button id="style-diagram" class="seg-btn active" type="button">Diagram Slide</button>
+            <button id="style-chess" class="seg-btn" type="button">Papan Catur</button>
+          </div>
+        </div>
+
+        <div class="control-group toggle-list">
+          <label class="toggle-item">
+            <span>Tampilkan Nomor Langkah</span>
+            <input id="toggle-numbers" type="checkbox" checked />
+          </label>
+          <label class="toggle-item">
+            <span>Tampilkan Bidak Kuda</span>
+            <input id="toggle-knight" type="checkbox" checked />
+          </label>
+          <label class="toggle-item">
+            <span>Tampilkan Derajat Kandidat (d)</span>
+            <input id="toggle-degrees" type="checkbox" checked />
+          </label>
+        </div>
+      </section>
+
+      <!-- Panel Tengah: Papan & Animasi -->
+      <section class="panel board-panel" aria-label="Visualisasi Papan">
+        <div class="board-toolbar">
+          <span id="status-badge" class="status-badge">Siap</span>
+          <span id="step-counter" class="mono-val">0 / 64</span>
+        </div>
+
+        <div class="board-wrapper">
+          <div id="coords-ranks" class="coords-ranks" aria-hidden="true"></div>
+          <div id="board-stage" class="board-stage style-diagram">
+            <div id="board-grid" class="board-grid"></div>
+            <svg id="route-svg" class="route-svg" viewBox="0 0 800 800" preserveAspectRatio="none" aria-hidden="true"></svg>
+          </div>
+          <div id="coords-files" class="coords-files" aria-hidden="true"></div>
+        </div>
+
+        <!-- Playback Controls (Auto Mode) -->
+        <div id="playback-bar" class="playback-bar">
+          <div class="playback-buttons">
+            <button id="btn-first" class="btn" type="button" title="Awal">&laquo; Awal</button>
+            <button id="btn-prev" class="btn" type="button" title="Langkah Sebelumnya">&lsaquo; Mundur</button>
+            <button id="btn-play" class="btn btn-amber" type="button">Putar Animasi</button>
+            <button id="btn-next" class="btn" type="button" title="Langkah Berikutnya">Maju &rsaquo;</button>
+            <button id="btn-last" class="btn" type="button" title="Tampilkan Rute Penuh">Akhir &raquo;</button>
+          </div>
+          <div class="slider-row">
+            <label for="step-slider">Langkah</label>
+            <input id="step-slider" type="range" min="1" max="64" value="64" />
+            <span id="slider-step-val" class="mono-val">64</span>
+          </div>
+          <div class="slider-row">
+            <label for="speed-slider">Kecepatan</label>
+            <input id="speed-slider" type="range" min="30" max="600" step="10" value="160" />
+            <span id="speed-val" class="mono-val">160 ms</span>
+          </div>
+        </div>
+
+        <!-- Manual Mode Controls -->
+        <div id="manual-bar" class="playback-bar" hidden>
+          <div class="playback-buttons">
+            <button id="btn-manual-undo" class="btn" type="button">Undo Langkah</button>
+            <button id="btn-manual-hint" class="btn btn-primary" type="button">Beri Hint Warnsdorff</button>
+            <button id="btn-manual-reset" class="btn" type="button">Reset Papan</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Panel Kanan: Logika Algoritma & Statistik -->
+      <section class="panel logic-panel" aria-label="Logika dan Statistik">
+        <h2 class="panel-title">Analisis Graf &amp; Logika</h2>
+
+        <div id="error-box" class="alert-box" hidden></div>
+
+        <div class="stats-grid">
+          <div class="stat-box">
+            <div class="stat-label">Simpul |V| / Sisi |E|</div>
+            <div id="stat-graph" class="stat-value">64 / 168</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Waktu Eksekusi</div>
+            <div id="stat-time" class="stat-value">-</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Backtracks</div>
+            <div id="stat-backtracks" class="stat-value">-</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Status Validasi</div>
+            <div id="stat-valid" class="stat-value">-</div>
+          </div>
+        </div>
+
+        <div class="logic-card">
+          <h3 id="logic-title">Keputusan Warnsdorff Langkah Ini</h3>
+          <p id="logic-summary" class="logic-summary">
+            Pilih kotak awal atau jalankan animasi untuk melihat kandidat langkah beserta nilai degree (d).
+          </p>
+          <div id="candidate-list" class="candidate-list"></div>
+        </div>
+
+        <div class="control-group">
+          <span class="control-label">Urutan Notasi Langkah (Klik untuk lompat ke langkah)</span>
+          <div id="path-box" class="path-box"></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Penjelasan Teori Graph untuk Presentasi -->
+    <section class="theory-section" aria-label="Ringkasan Teori Graph">
+      <article class="theory-card">
+        <h3>1. Pemodelan Knight’s Graph</h3>
+        <p>
+          Setiap kotak pada papan N×N dimodelkan sebagai simpul (vertex) pada graf tak berarah G = (V, E),
+          sedangkan dua kotak terhubung oleh sisi (edge) jika dapat ditempuh dalam satu gerakan L bidak kuda.
+        </p>
+      </article>
+      <article class="theory-card">
+        <h3>2. Open Tour vs Closed Tour</h3>
+        <p>
+          <strong>Open Tour</strong> mencari <em>Hamiltonian Path</em> yang mengunjungi seluruh 64 simpul tepat sekali.
+          <strong>Closed Tour</strong> mencari <em>Hamiltonian Cycle</em> di mana simpul ke-64 terhubung kembali ke simpul ke-1.
+        </p>
+      </article>
+      <article class="theory-card">
+        <h3>3. Warnsdorff’s Rule + Pruning</h3>
+        <p>
+          Di tiap langkah, kuda memilih kotak tujuan dengan jumlah tetangga belum dikunjungi paling sedikit (minimum onward degree),
+          dikombinasikan dengan tie-breaker dan backtracking agar cepat serta bebas jalan buntu.
+        </p>
+      </article>
+    </section>
+  </div>
+
+  <script src="solver.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
