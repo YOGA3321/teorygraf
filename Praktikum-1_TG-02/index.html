@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tugas Praktikum 1 — LMIS Tree (Teori Graph EF234304)</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-title-group">
+      <div class="course-badge">EF234304 · TEORI GRAPH · PERTEMUAN III</div>
+      <h1>Largest Monotonically Increasing Subsequence (LMIS) — Pendekatan Tree</h1>
+      <p class="subtitle">Implementasi Tugas Praktikum 1 (Hal. 3 &amp; Hal. 17): Visualisasi Tree, Properti Graf, DP, dan Patience Sorting</p>
+    </div>
+    <div class="header-actions">
+      <button type="button" id="themeToggleBtn" class="btn btn-secondary" title="Ganti Mode Terang / Gelap">
+        <span id="themeToggleLabel">🌙 Mode Gelap</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="app-layout">
+    <!-- PANEL KIRI: KONTROL & HASIL -->
+    <aside class="sidebar">
+      <section class="card">
+        <div class="card-header">
+          <h2>1. Input Urutan Bilangan</h2>
+        </div>
+        <label for="sequenceInput" class="input-label">
+          Masukkan bilangan (dipisah koma, spasi, atau baris baru):
+        </label>
+        <textarea
+          id="sequenceInput"
+          rows="3"
+          spellcheck="false"
+          placeholder="Contoh: 4, 1, 13, 7, 0, 2, 8, 11, 3"
+        >4, 1, 13, 7, 0, 2, 8, 11, 3</textarea>
+
+        <div id="inputFeedback" class="feedback-box" hidden></div>
+
+        <div class="btn-row">
+          <button type="button" id="processBtn" class="btn btn-primary">▶ Proses Urutan</button>
+          <label class="btn btn-secondary file-upload-label" title="Muat urutan dari file .txt atau .csv">
+            📂 Impor TXT/CSV
+            <input type="file" id="fileImportInput" accept=".txt,.csv" hidden />
+          </label>
+        </div>
+
+        <div class="subsection">
+          <span class="sub-label">Contoh Preset (Klik untuk muat):</span>
+          <div id="presetList" class="preset-grid">
+            <button type="button" class="chip-btn active" data-preset="slide3">Slide Hal. 3 (4,1,13,7,0,2,8,11,3)</button>
+            <button type="button" class="chip-btn" data-preset="descending">Menurun (9, 7, 5, 3, 1)</button>
+            <button type="button" class="chip-btn" data-preset="negdec">Negatif &amp; Desimal</button>
+            <button type="button" class="chip-btn" data-preset="duplicates">Duplikat (3,1,3,2,3,4)</button>
+            <button type="button" class="chip-btn" data-preset="classic">Klasik (10,9,2,5,3,7,101,18)</button>
+          </div>
+        </div>
+
+        <div class="subsection">
+          <span class="sub-label">Generator Urutan Acak:</span>
+          <div class="random-grid">
+            <label>
+              <span>n</span>
+              <input type="number" id="randCount" min="1" max="50" value="9" />
+            </label>
+            <label>
+              <span>Min</span>
+              <input type="number" id="randMin" value="0" />
+            </label>
+            <label>
+              <span>Max</span>
+              <input type="number" id="randMax" value="20" />
+            </label>
+            <button type="button" id="randomBtn" class="btn btn-secondary">🎲 Acak</button>
+          </div>
+          <label class="checkbox-row">
+            <input type="checkbox" id="randAllowDup" checked />
+            <span>Izinkan nilai duplikat</span>
+          </label>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <h2>2. Pengaturan Algoritma &amp; Tree</h2>
+        </div>
+
+        <div class="option-group">
+          <span class="sub-label">Aturan Kenaikan (Monotonicity):</span>
+          <div class="segmented-control">
+            <label class="radio-pill">
+              <input type="radio" name="strictMode" value="strict" checked />
+              <span>Strictly Increasing (&lt;)</span>
+            </label>
+            <label class="radio-pill">
+              <input type="radio" name="strictMode" value="nondecreasing" />
+              <span>Non-Decreasing (&le;)</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="option-group">
+          <span class="sub-label">Mode Struktur Tree:</span>
+          <div class="segmented-control">
+            <label class="radio-pill">
+              <input type="radio" name="treeMode" value="full" checked />
+              <span>Full Tree (Hal. 3)</span>
+            </label>
+            <label class="radio-pill">
+              <input type="radio" name="treeMode" value="pruned" />
+              <span>Pruned (Hanya LMIS)</span>
+            </label>
+          </div>
+        </div>
+
+        <label class="checkbox-row">
+          <input type="checkbox" id="dedupeByValueChk" />
+          <span>Gabungkan solusi LMIS bernilai sama</span>
+        </label>
+
+        <div id="treeNoticeBox" class="notice-box" hidden></div>
+      </section>
+
+      <section class="card">
+        <div class="card-header result-header">
+          <h2>3. Ringkasan Hasil LMIS</h2>
+          <span id="consistencyBadge" class="status-badge is-ok">Terverifikasi</span>
+        </div>
+
+        <div class="summary-kpis">
+          <div class="kpi-box">
+            <span class="kpi-label">Panjang LMIS</span>
+            <strong id="kpiMaxLength" class="kpi-value">4</strong>
+          </div>
+          <div class="kpi-box">
+            <span class="kpi-label">Jumlah Jalur LMIS</span>
+            <strong id="kpiPathCount" class="kpi-value">4</strong>
+          </div>
+        </div>
+
+        <div class="paths-header">
+          <span class="sub-label">Daftar Subsequence Optimal (klik untuk sorot):</span>
+          <button type="button" id="clearPathBtn" class="btn-link" hidden>Reset Sorotan</button>
+        </div>
+        <div id="lmisPathsList" class="paths-list"></div>
+      </section>
+    </aside>
+
+    <!-- PANEL KANAN: 3 TAB -->
+    <section class="workspace">
+      <nav class="tab-bar" role="tablist">
+        <button type="button" class="tab-btn active" data-tab="treeTab" role="tab" aria-selected="true">
+          🌳 Visualisasi Tree (Hal. 3)
+        </button>
+        <button type="button" class="tab-btn" data-tab="dpTab" role="tab" aria-selected="false">
+          📊 Tabel DP &amp; Perbandingan
+        </button>
+        <button type="button" class="tab-btn" data-tab="theoryTab" role="tab" aria-selected="false">
+          📘 Materi &amp; Panduan Presentasi
+        </button>
+      </nav>
+
+      <!-- TAB 1: VISUALISASI TREE -->
+      <div id="treeTab" class="tab-panel active">
+        <div class="sequence-bar-card">
+          <div class="sequence-bar-title">Urutan Input &amp; Indeks Array:</div>
+          <div id="sequenceBar" class="sequence-bar"></div>
+        </div>
+
+        <div class="canvas-toolbar">
+          <div class="toolbar-group">
+            <button type="button" id="zoomInBtn" class="btn btn-sm" title="Perbesar">＋</button>
+            <button type="button" id="zoomOutBtn" class="btn btn-sm" title="Perkecil">－</button>
+            <button type="button" id="zoomFitBtn" class="btn btn-sm" title="Sesuaikan Layar">Fit</button>
+            <button type="button" id="zoomResetBtn" class="btn btn-sm" title="Skala 100%">100%</button>
+            <span id="zoomLabel" class="zoom-readout">100%</span>
+          </div>
+
+          <div class="toolbar-group anim-controls">
+            <select id="animModeSelect" class="select-sm" title="Mode traversal animasi">
+              <option value="bfs">Animasi: BFS (Per Level)</option>
+              <option value="dfs">Animasi: DFS (Cabang)</option>
+            </select>
+            <button type="button" id="animPlayBtn" class="btn btn-sm btn-accent">▶ Play</button>
+            <button type="button" id="animPrevBtn" class="btn btn-sm" title="Langkah Sebelumnya">⏮</button>
+            <button type="button" id="animNextBtn" class="btn btn-sm" title="Langkah Berikutnya">⏭</button>
+            <button type="button" id="animResetBtn" class="btn btn-sm" title="Tampilkan Semua">↺ Semua</button>
+            <select id="animSpeedSelect" class="select-sm" title="Kecepatan animasi">
+              <option value="700">0.5x</option>
+              <option value="350" selected>1x</option>
+              <option value="150">2x</option>
+              <option value="60">4x</option>
+            </select>
+            <span id="animStepLabel" class="step-readout">Semua simpul</span>
+          </div>
+
+          <div class="toolbar-group">
+            <button type="button" id="exportSvgBtn" class="btn btn-sm">⬇ SVG</button>
+            <button type="button" id="exportPngBtn" class="btn btn-sm">⬇ PNG</button>
+            <button type="button" id="exportTxtBtn" class="btn btn-sm">⬇ Laporan TXT</button>
+          </div>
+        </div>
+
+        <div id="treeCanvasContainer" class="tree-canvas-container">
+          <div id="treeSvgHost" class="tree-svg-host"></div>
+          <div id="nodeTooltip" class="node-tooltip" hidden></div>
+          <div id="emptyState" class="empty-state" hidden>
+            Masukkan minimal 1 bilangan valid untuk membentuk Tree LMIS.
+          </div>
+        </div>
+
+        <div class="legend-bar">
+          <span class="legend-item"><i class="dot dot-root"></i> Root Virtual (Level 0)</span>
+          <span class="legend-item"><i class="dot dot-normal"></i> Simpul Biasa</span>
+          <span class="legend-item"><i class="dot dot-optimal"></i> Jalur LMIS Optimal</span>
+          <span class="legend-item"><i class="dot dot-selected"></i> Jalur Dipilih</span>
+          <span class="legend-item"><i class="dot dot-current"></i> Langkah Animasi Aktif</span>
+          <span class="legend-hint">💡 Seret kanvas untuk pan, scroll mouse untuk zoom, arahkan kursor ke simpul untuk detail.</span>
+        </div>
+
+        <div class="graph-props-strip">
+          <div class="prop-item">
+            <span class="prop-name">Vertex (v)</span>
+            <strong id="propVertices" class="prop-val">49</strong>
+          </div>
+          <div class="prop-item">
+            <span class="prop-name">Edge (ε)</span>
+            <strong id="propEdges" class="prop-val">48</strong>
+          </div>
+          <div class="prop-item">
+            <span class="prop-name">Teorema 2-2 (ε = v − 1)</span>
+            <strong id="propTheorem22" class="prop-val ok">Terpenuhi</strong>
+          </div>
+          <div class="prop-item">
+            <span class="prop-name">Height (l<sub>max</sub>)</span>
+            <strong id="propHeight" class="prop-val">4</strong>
+          </div>
+          <div class="prop-item">
+            <span class="prop-name">Pendant (d=1) / Leaf</span>
+            <strong id="propPendant" class="prop-val">26 / 26</strong>
+          </div>
+          <div class="prop-item">
+            <span class="prop-name">Internal Vertex</span>
+            <strong id="propInternal" class="prop-val">23</strong>
+          </div>
+        </div>
+
+        <div id="slide3NoteBox" class="edu-note-box">
+          <strong>Catatan Verifikasi Slide Hal. 3 (4, 1, 13, 7, 0, 2, 8, 11, 3):</strong>
+          Pada gambar ilustrasi di Slide Hal. 3, cabang daun <code>11</code> di bawah jalur
+          <code>0 → 2 → 8</code> belum tergambar oleh pembuat slide. Secara matematis, setelah <code>8</code>
+          masih terdapat elemen <code>11 &gt; 8</code> sehingga program ini menghasilkan secara eksak
+          <strong>49 vertex</strong>, <strong>48 edge</strong>, dan <strong>4 jalur LMIS optimal</strong>
+          berpanjang 4: <code>[4, 7, 8, 11]</code>, <code>[1, 7, 8, 11]</code>,
+          <code>[1, 2, 8, 11]</code>, dan <code>[0, 2, 8, 11]</code>.
+        </div>
+      </div>
+
+      <!-- TAB 2: TABEL DP & PERBANDINGAN -->
+      <div id="dpTab" class="tab-panel" hidden>
+        <div class="algo-compare-grid">
+          <article class="algo-card">
+            <h3>1. Tree Exploration (Slide Hal. 3)</h3>
+            <p class="algo-meta">Kompleksitas: <code>O(2<sup>n</sup>)</code> penuh / ter-prune dengan DP</p>
+            <div class="algo-stat">Panjang LMIS: <strong id="cmpTreeLen">4</strong></div>
+            <div class="algo-stat">Jumlah Jalur Optimal: <strong id="cmpTreeCount">4</strong></div>
+            <div class="algo-stat">Waktu Eksekusi: <strong id="cmpTreeTime">0.00 ms</strong></div>
+            <p class="algo-desc">Menemukan seluruh solusi LMIS dan memetakan ruang keputusan sebagai rooted tree.</p>
+          </article>
+
+          <article class="algo-card">
+            <h3>2. Dynamic Programming</h3>
+            <p class="algo-meta">Kompleksitas: <code>O(n<sup>2</sup>)</code> waktu, <code>O(n)</code> ruang</p>
+            <div class="algo-stat">Panjang LMIS: <strong id="cmpDpLen">4</strong></div>
+            <div class="algo-stat">Contoh Solusi: <strong id="cmpDpSample">[4, 7, 8, 11]</strong></div>
+            <div class="algo-stat">Waktu Eksekusi: <strong id="cmpDpTime">0.00 ms</strong></div>
+            <p class="algo-desc">Menyimpan panjang LMIS yang berakhir pada setiap indeks <code>i</code> serta pointer predecessor.</p>
+          </article>
+
+          <article class="algo-card">
+            <h3>3. Patience Sorting + Binary Search</h3>
+            <p class="algo-meta">Kompleksitas: <code>O(n log n)</code> waktu, <code>O(n)</code> ruang</p>
+            <div class="algo-stat">Panjang LMIS: <strong id="cmpPatLen">4</strong></div>
+            <div class="algo-stat">Contoh Solusi: <strong id="cmpPatSample">[0, 2, 8, 11]</strong></div>
+            <div class="algo-stat">Waktu Eksekusi: <strong id="cmpPatTime">0.00 ms</strong></div>
+            <p class="algo-desc">Memelihara array <code>tails[]</code> dengan binary search sehingga optimal untuk data berukuran besar.</p>
+          </article>
+        </div>
+
+        <div class="tables-grid">
+          <div class="table-card">
+            <h3>Tabel Dynamic Programming (DP[i])</h3>
+            <div class="table-scroll">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Indeks i</th>
+                    <th>Nilai a[i]</th>
+                    <th>DP[i]</th>
+                    <th>Predecessor</th>
+                    <th>Subsequence Optimal Berakhir di i</th>
+                  </tr>
+                </thead>
+                <tbody id="dpTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="table-card">
+            <h3>Jejak Patience Sorting (O(n log n))</h3>
+            <div class="table-scroll">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Langkah</th>
+                    <th>Elemen</th>
+                    <th>Posisi Tumpukan</th>
+                    <th>Aksi</th>
+                    <th>Array tails[]</th>
+                  </tr>
+                </thead>
+                <tbody id="patienceTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: MATERI & PANDUAN PRESENTASI -->
+      <div id="theoryTab" class="tab-panel" hidden>
+        <div class="theory-grid">
+          <article class="theory-card">
+            <h3>Keterkaitan dengan Materi Teori Graph (Pertemuan III)</h3>
+            <ul>
+              <li><strong>Definisi Tree (Hal. 2):</strong> <em>Connected acyclic graph</em>. Tree LMIS berakar pada simpul virtual di Level 0 dan bercabang hanya ke indeks lebih kanan yang memenuhi syarat naik (<code>a[j] &gt; a[i]</code>), sehingga tidak pernah membentuk cycle.</li>
+              <li><strong>Teorema 2-1 (Hal. 3):</strong> Pada sebarang tree, setiap pasang vertex terhubung oleh sebuah path yang unik. Setiap path dari root ke vertex pada Level <code>k</code> merepresentasikan tepat satu increasing subsequence unik sepanjang <code>k</code>.</li>
+              <li><strong>Teorema 2-2 (Hal. 3):</strong> Jika graf <code>G</code> adalah tree, maka <code>ε = v − 1</code>. Aplikasi memverifikasi langsung bahwa jumlah edge selalu tepat 1 kurangnya dari jumlah vertex.</li>
+              <li><strong>Level &amp; Height (Hal. 5 &amp; 7):</strong> Jarak dari root (Level 0) ke suatu vertex adalah levelnya (<code>l<sub>i</sub></code>). Tinggi maksimum tree (<code>l<sub>max</sub></code>) sama persis dengan panjang LMIS.</li>
+              <li><strong>Pendant &amp; Internal Vertex (Hal. 5–6):</strong> Vertex berderajat 1 disebut <em>pendant vertex</em> (daun), sedangkan vertex lainnya adalah <em>internal vertex</em>.</li>
+            </ul>
+          </article>
+
+          <article class="theory-card">
+            <h3>Rekomendasi Bahasa Pemrograman &amp; Arsitektur</h3>
+            <p>
+              Untuk <strong>Tugas Praktikum 1</strong> yang dinilai dari kebenaran algoritma, kemudahan pengguna, dan
+              <strong>presentasi di Minggu ke-7</strong>, kombinasi <strong>HTML5 + CSS3 + Vanilla JavaScript + SVG</strong>
+              adalah pilihan paling kuat dibanding sekadar CLI atau GUI desktop sederhana:
+            </p>
+            <ul>
+              <li><strong>Zero-Setup saat Presentasi:</strong> Cukup klik dua kali <code>index.html</code> di browser apa pun tanpa perlu instalasi library atau internet.</li>
+              <li><strong>Visualisasi Interaktif:</strong> Mendukung pan/zoom SVG, tooltip properti tiap simpul, animasi konstruksi BFS/DFS, serta highlight jalur LMIS secara langsung.</li>
+              <li><strong>Validasi Matematis Ganda:</strong> Algoritma Tree dibandingkan secara real-time dengan Dynamic Programming <code>O(n<sup>2</sup>)</code> dan Patience Sorting <code>O(n log n)</code>.</li>
+              <li><strong>Alternatif Bahasa Lain:</strong> Jika tim lebih nyaman dengan Python, opsi terbaik kedua adalah <em>Python + NetworkX + Matplotlib/Tkinter</em>; sementara C++ unggul di kecepatan eksekusi CLI namun kurang komunikatif untuk demo visualisasi tree di kelas.</li>
+            </ul>
+          </article>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="js/lmisAlgorithms.js"></script>
+  <script src="js/treeLayout.js"></script>
+  <script src="js/treeRenderer.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
